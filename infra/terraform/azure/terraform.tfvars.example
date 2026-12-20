@@ -1,0 +1,11 @@
+# Dummy values. Copy to terraform.tfvars and replace.
+subscription_id      = "00000000-0000-0000-0000-000000000000"
+env                  = "dev"
+location             = "eastus2"
+secondary_location   = "centralus"
+suffix               = "x7k2"
+acr_login_server     = "acrondinedev.azurecr.io"
+acr_id               = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-shared/providers/Microsoft.ContainerRegistry/registries/acrondinedev"
+api_image_tag        = "0.1.0"
+aws_region           = "us-east-1"
+aws_bedrock_role_arn = "arn:aws:iam::111122223333:role/ondine-dev-bedrock-invoke"

@@ -1,0 +1,6 @@
+# Dummy values. Copy to terraform.tfvars and replace. Pass the SAS token with TF_VAR_azure_sas_token, not in this file.
+project_id            = "ondine-analytics-dev"
+region                = "us-east1"
+env                   = "dev"
+suffix                = "x7k2"
+azure_storage_account = "stondinedevevtx7k2"

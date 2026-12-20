@@ -1,47 +1,64 @@
-# AtlasMusic
+# Ondine: multicloud music streaming reference solution
 
-The solution is **MelodyAtlas: On-Demand Music Discovery Agents**, created by Harikrishnan Rajaram.
+Created by Harikrishnan Rajaram.
 
-## What it does
+Ondine is a reference design and working sample for a music streaming and discovery service.
+It is delivered as solution consulting: the architecture and code are shared here, and your team
+implements and runs it, following the step-by-step implementation guide.
 
-A website that finds this week's music by language, genre, region, and mood. It shows album artwork and plays or downloads a song only when the music provider allows it.
+All artists, albums and songs in the sample catalog are fictional. Demo audio is generated in the
+browser with the Web Audio API. Every ID, name and value in config files is a dummy placeholder.
 
-## Features
+## What's here
 
-- **Weekly pick:** A featured song of the week plus a ranked list, with the source and last refresh time
-- **Search:** By song, artist, or album
-- **Filters:** Language, genre, region, mood, release period, week, and explicit content
-- **Playback:** Full free tracks, 30-second previews, or a link to the provider
-- **Downloads:** Only when the provider grants permission, checked again on the server
-- **Honest labels:** A real chart is named as such; anything else is called "MelodyAtlas weekly recommendation"
-- **Usability:** Works on phones and with the keyboard, never autoplays, and explains empty results
+| Folder | What it is |
+|---|---|
+| `web/` | The web client: browse, search, playlists, liked songs, player bar, AI mix. Plain HTML, CSS and JavaScript, no build step. Opens straight from disk or any static host. |
+| `api/` | Node.js 22 API (Express): catalog, search, playlists, play events, AI recommendations. Memory mode for local runs, Cosmos DB and Event Hubs in Azure, Claude on Amazon Bedrock for AI mix. |
+| `jobs/transcode/` | Container job that turns audio masters into HLS renditions with ffmpeg. |
+| `infra/terraform/azure` | Primary platform: Front Door Premium + WAF, Static Web Apps, Container Apps, Cosmos DB, private Blob Storage for audio, ADLS for event capture, Event Hubs, Key Vault, Log Analytics, App Insights. |
+| `infra/terraform/aws` | Claude on Amazon Bedrock access through OIDC federation from the Azure managed identity, plus an S3 backup bucket for audio masters. |
+| `infra/terraform/gcp` | Listening analytics: GCS landing bucket, Storage Transfer Service from Azure, BigQuery dataset and hourly load. |
+| `analytics/` | BigQuery table schema and starter queries. |
+| `.github/workflows/` | CI/CD with GitHub OIDC to Azure: tests, Terraform validate, image build in ACR, Container Apps rollout, static site deploy. |
+| `docs/architecture.md` | Architecture summary and design decisions. |
 
-## Agents (created only when a request needs them)
+## Run it locally
 
-- **Discovery:** Finds chart entries or search matches
-- **Metadata:** Fills in artwork, release dates, and genres
-- **Availability:** Decides what can play or download, using provider data only
-- **Recommendation:** Ranks songs with a documented score
+```bash
+# 1. Web client only: open web/index.html in a browser, or serve the folder
+npx --yes http-server web -p 5173
 
-## Models
+# 2. API in memory mode (uses the same sample catalog)
+cd api
+cp .env.example .env      # defaults: CATALOG_MODE=memory, RECOMMENDER=local
+npm install
+npm test
+npm start                 # http://localhost:8080/healthz
+```
 
-- **No model:** Filters, lookups, permissions, and ranking all run as plain code
-- **Claude Haiku 5.5:** Reads unclear typed requests and writes optional short explanations
-- **Claude Opus 5.5:** Only when Haiku flags a request as contradictory
-- Spending caps of $0.02 per session and $2 per day
+Try the API:
 
-## Tools and technologies
+```bash
+curl "localhost:8080/api/search?q=harbor"
+curl -X POST localhost:8080/api/recommendations -H "content-type: application/json" \
+  -d '{"moods":["calm"],"energy":30}'
+```
 
-- **App:** Node.js 22, plain HTML, CSS, and JavaScript, Anthropic SDK
-- **Music sources:** Deezer, Apple iTunes Search, Internet Archive, Jamendo
-- **Deployment:** Docker, Render, GitHub Actions
-- **Docs and testing:** Mermaid diagrams, headless Chrome for browser tests, esbuild for the preview
+## Deploy order
 
-## Cost saving (estimate at 1,000 requests a day)
+1. `infra/terraform/azure` (gives the API identity's principal id)
+2. `infra/terraform/aws` (needs that principal id; gives the Bedrock role ARN)
+3. Re-apply Azure with `aws_bedrock_role_arn` set
+4. `infra/terraform/gcp` (needs the Azure events storage account name and a read-only SAS)
+5. Push to `main` to run the GitHub workflow
 
-- Always using Opus 5.5: $847.06 a month
-- MelodyAtlas routing: $11.28 a month, about 98.7% less
-- Model cost alone: $840 down to $4.21, about 99.5% less
-- **How:** Most requests need no model, cheap Haiku handles the rest, Opus only on contradictory requests, plus caching, limits, and audio streaming straight from the provider
+The implementation guide walks through each step, the checks after it, and how to roll back.
 
-These figures are estimates; real usage can be measured once a Claude key is added.
+## Notes
+
+- The web client runs fully offline (`API_BASE = null` in `web/app.js`). Point it at your API to go live.
+- AI mix calls Claude on Bedrock with a short candidate list and structured output, and falls back to
+  the local ranking on any error or refusal, so the feature never goes dark.
+- Terraform here was written against provider versions pinned in each `main.tf`. Run `terraform validate`
+  and `terraform plan` in your own subscription before applying.

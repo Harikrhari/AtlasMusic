@@ -1,0 +1,62 @@
+# CI/CD for Ondine. Uses OIDC federation to Azure: no long-lived secrets in GitHub.
+# Required repository variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID,
+# ACR_NAME, RESOURCE_GROUP, CONTAINER_APP, STATIC_WEB_APP. Values are set per environment.
+name: deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cd api && npm install && npm test
+      - run: node --check web/app.js && node --check web/data.js
+  terraform-plan:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: |
+          for d in azure aws gcp; do
+            (cd infra/terraform/$d && terraform init -backend=false && terraform validate)
+          done
+  api:
+    runs-on: ubuntu-latest
+    needs: test
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Build and push image in ACR
+        run: az acr build -r "${{ vars.ACR_NAME }}" -t "ondine-api:${{ github.sha }}" -f api/Dockerfile .
+      - name: Roll out new revision
+        run: |
+          az containerapp update -g "${{ vars.RESOURCE_GROUP }}" -n "${{ vars.CONTAINER_APP }}" \
+            --image "${{ vars.ACR_NAME }}.azurecr.io/ondine-api:${{ github.sha }}"
+  web:
+    runs-on: ubuntu-latest
+    needs: test
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy static site
+        run: |
+          TOKEN=$(az staticwebapp secrets list -n "${{ vars.STATIC_WEB_APP }}" --query properties.apiKey -o tsv)
+          npx --yes @azure/static-web-apps-cli@2 deploy ./web --deployment-token "$TOKEN" --env production

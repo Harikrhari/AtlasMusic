@@ -1,0 +1,23 @@
+{
+  "name": "ondine-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ondine music API: catalog, search, playlists, play events and AI recommendations",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/bedrock-sdk": "^1.0.0",
+    "@anthropic-ai/sdk": "^1.0.0",
+    "@azure/cosmos": "^4.2.0",
+    "@azure/event-hubs": "^6.0.0",
+    "@azure/identity": "^4.5.0",
+    "express": "^5.1.0",
+    "zod": "^3.24.0"
+  }
+}
