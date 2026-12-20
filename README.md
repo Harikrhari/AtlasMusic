@@ -22,6 +22,8 @@ browser with the Web Audio API. Every ID, name and value in config files is a du
 | `analytics/` | BigQuery table schema and starter queries. |
 | `.github/workflows/` | CI/CD with GitHub OIDC to Azure: tests, Terraform validate, image build in ACR, Container Apps rollout, static site deploy. |
 | `docs/architecture.md` | Architecture summary and design decisions. |
+| `docs/MelodyAtlas_Architecture_and_Deployment.pptx` | MelodyAtlas architecture and deployment deck (a separate music discovery build). |
+| `docs/MelodyAtlas_Solution_and_Deployment_Guide.docx` | MelodyAtlas solution and deployment guide (a separate music discovery build). |
 
 ## Run it locally
 
